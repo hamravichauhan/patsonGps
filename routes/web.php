@@ -116,6 +116,7 @@ Route::middleware(['auth', 'admin'])->prefix($adminPrefix)->name('admin.')->grou
     Route::put('/products/{id}', [AdminController::class, 'updateProduct'])->name('products.update');
     Route::delete('/products/{id}', [AdminController::class, 'deleteProduct'])->name('products.delete');
     Route::delete('/products/{id}/delete-image', [AdminController::class, 'deleteProductImage'])->name('products.deleteImage');
+    Route::delete('/variants/{id}', [AdminController::class, 'deleteVariant'])->name('variants.delete');
     Route::patch('/products/{id}/toggle-status', [AdminController::class, 'toggleProductStatus'])->name('products.toggleStatus');
     Route::patch('/products/{id}/toggle-stock', [AdminController::class, 'toggleProductStock'])->name('products.toggleStock');
     Route::patch('/products/{id}/toggle-featured', [AdminController::class, 'toggleProductFeatured'])->name('products.toggleFeatured');

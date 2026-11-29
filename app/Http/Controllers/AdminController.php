@@ -373,6 +373,9 @@ class AdminController extends Controller
             'auto_approve_min_qty' => $autoApproveMinQty,
         ]);
 
+        // Sync variants: collect submitted IDs so omitted variants get deleted
+        $submittedVariantIds = [];
+
         // Update existing variant rows or create newly added size variants
         foreach ($request->input('variants') as $vData) {
             $mrpVal = !empty($vData['mrp']) ? (float) $vData['mrp'] : null;
@@ -390,9 +393,10 @@ class AdminController extends Controller
                         'min_order_qty' => $minQty,
                         'is_active' => isset($vData['is_active']) ? (bool) $vData['is_active'] : true,
                     ]);
+                    $submittedVariantIds[] = (int) $vModel->id;
                 }
             } else {
-                ProductCatalog::create([
+                $newVariant = ProductCatalog::create([
                     'product_name' => $request->product_name,
                     'slug' => $newSlug,
                     'category' => $request->category,
@@ -409,7 +413,15 @@ class AdminController extends Controller
                     'auto_approve_override' => $autoApproveOverride,
                     'auto_approve_min_qty' => $autoApproveMinQty,
                 ]);
+                $submittedVariantIds[] = (int) $newVariant->id;
             }
+        }
+
+        // Delete any variant belonging to this product that was removed by the user (ensuring at least 1 remains)
+        if (!empty($submittedVariantIds)) {
+            ProductCatalog::where('slug', $newSlug)
+                ->whereNotIn('id', $submittedVariantIds)
+                ->delete();
         }
 
         $this->clearCatalogCache();
@@ -520,6 +532,37 @@ class AdminController extends Controller
         }
 
         return back()->with('success', "Updated {$variant->size} variant successfully.");
+    }
+
+    public function deleteVariant($id)
+    {
+        $variant = ProductCatalog::findOrFail($id);
+        $slug = $variant->slug;
+        $size = $variant->size;
+
+        // Ensure this product has more than 1 variant so we don't orphan the product entirely
+        $siblingCount = ProductCatalog::where('slug', $slug)->count();
+        if ($siblingCount <= 1) {
+            if (request()->wantsJson()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Cannot delete the only remaining size variant. Delete the entire product instead.'
+                ], 422);
+            }
+            return back()->with('error', 'Cannot delete the only remaining size variant.');
+        }
+
+        $variant->delete();
+        $this->clearCatalogCache();
+
+        if (request()->wantsJson()) {
+            return response()->json([
+                'success' => true,
+                'message' => "Deleted variant '{$size}' successfully."
+            ]);
+        }
+
+        return back()->with('success', "Variant '{$size}' deleted.");
     }
 
     public function duplicateProduct($id)

@@ -467,6 +467,11 @@
                 </div>
 
                 <div class="flex items-center gap-2 pt-2">
+                    <button type="button" @click="deleteCurrentVariant()"
+                        class="bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 py-2.5 px-3 rounded-xl font-bold transition text-xs"
+                        title="Delete this size variant">
+                        Delete Variant
+                    </button>
                     <button type="button" @click="quickEdit.open = false"
                         class="flex-1 bg-gray-100 hover:bg-gray-200 text-gray-700 py-2.5 rounded-xl font-bold transition">
                         Cancel
@@ -766,6 +771,34 @@
                         }
                     } catch (e) {
                         alert('Quick update failed: ' + e.message);
+                    }
+                },
+
+                // Delete Current Variant from Quick Edit Modal
+                async deleteCurrentVariant() {
+                    if (!confirm(`Are you sure you want to permanently delete variant '${this.quickEdit.size}'?`)) {
+                        return;
+                    }
+
+                    try {
+                        const res = await fetch(`/ps-control-morjim/variants/${this.quickEdit.id}`, {
+                            method: 'DELETE',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'X-CSRF-TOKEN': '{{ csrf_token() }}',
+                                'Accept': 'application/json'
+                            }
+                        });
+                        const data = await res.json();
+                        if (data.success) {
+                            this.quickEdit.open = false;
+                            this.triggerToast(data.message);
+                            setTimeout(() => { window.location.reload(); }, 600);
+                        } else {
+                            alert(data.message || 'Failed to delete variant.');
+                        }
+                    } catch (e) {
+                        alert('Delete variant failed: ' + e.message);
                     }
                 },
 
