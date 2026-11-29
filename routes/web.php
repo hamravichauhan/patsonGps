@@ -108,6 +108,7 @@ Route::middleware(['auth', 'admin'])->prefix($adminPrefix)->name('admin.')->grou
     // Product Catalog CRUD & Store Visibility
     Route::get('/products', [AdminController::class, 'products'])->name('products');
     Route::get('/products/export', [AdminController::class, 'exportCatalog'])->name('products.export');
+    Route::post('/products/import-prices', [AdminController::class, 'importPrices'])->name('products.importPrices');
     Route::post('/products/bulk-action', [AdminController::class, 'bulkAction'])->name('products.bulkAction');
     Route::get('/products/create', [AdminController::class, 'createProduct'])->name('products.create');
     Route::post('/products', [AdminController::class, 'storeProduct'])->name('products.store');

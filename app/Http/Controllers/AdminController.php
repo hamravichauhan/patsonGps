@@ -636,6 +636,127 @@ class AdminController extends Controller
         return back()->with('success', $msg);
     }
 
+    public function importPrices(Request $request)
+    {
+        $request->validate([
+            'csv_file' => 'required|file|mimes:csv,txt|max:2048',
+        ]);
+
+        $file = $request->file('csv_file');
+        $handle = fopen($file->getRealPath(), 'r');
+
+        // Strip UTF-8 BOM if present
+        $bom = fread($handle, 3);
+        if ($bom !== "\xEF\xBB\xBF") {
+            rewind($handle);
+        }
+
+        // Read header row
+        $headers = fgetcsv($handle, 0, ',', '"', '\\');
+        if (!$headers) {
+            return back()->with('error', 'Could not read CSV headers. Make sure you are uploading the exported Patsons catalog CSV.');
+        }
+
+        // Normalize headers (lowercase, trim)
+        $headers = array_map(fn($h) => strtolower(trim($h)), $headers);
+
+        // Map required columns (support both old and new export format)
+        $colMap = [];
+        foreach ($headers as $i => $h) {
+            if (str_contains($h, 'sku')) $colMap['id'] = $i;
+            elseif ($h === 'mrp (retail price inr)' || $h === 'mrp') $colMap['mrp'] = $i;
+            elseif (str_contains($h, 'wholesale unit') || $h === 'unit price (inr)') $colMap['price'] = $i;
+            elseif (str_contains($h, 'units per box')) $colMap['units_per_box'] = $i;
+            elseif (str_contains($h, 'live in store')) $colMap['is_active'] = $i;
+            elseif (str_contains($h, 'stock status')) $colMap['in_stock'] = $i;
+        }
+
+        if (!isset($colMap['id'])) {
+            fclose($handle);
+            return back()->with('error', 'CSV is missing the "SKU ID" column. Please use the exported catalog CSV format.');
+        }
+
+        $updated = [];
+        $skipped = [];
+        $errors  = [];
+
+        while (($row = fgetcsv($handle, 0, ',', '"', '\\')) !== false) {
+            $id = (int) trim($row[$colMap['id']] ?? 0);
+            if (!$id) continue;
+
+            $product = ProductCatalog::find($id);
+            if (!$product) {
+                $errors[] = "SKU #{$id}: Not found in database.";
+                continue;
+            }
+
+            $changes = [];
+
+            if (isset($colMap['mrp'])) {
+                $newMrp = (float) trim($row[$colMap['mrp']]);
+                if ($newMrp > 0 && round($newMrp, 2) !== round((float) $product->mrp, 2)) {
+                    $changes['mrp'] = ['from' => $product->mrp, 'to' => $newMrp];
+                    $product->mrp = $newMrp;
+                }
+            }
+
+            if (isset($colMap['price'])) {
+                $newPrice = (float) trim($row[$colMap['price']]);
+                if ($newPrice > 0 && round($newPrice, 2) !== round((float) $product->price, 2)) {
+                    $changes['price'] = ['from' => $product->price, 'to' => $newPrice];
+                    $product->price = $newPrice;
+                }
+            }
+
+            if (isset($colMap['units_per_box'])) {
+                $newUpb = (int) trim($row[$colMap['units_per_box']]);
+                if ($newUpb > 0 && $newUpb !== (int) $product->units_per_box) {
+                    $changes['units_per_box'] = ['from' => $product->units_per_box, 'to' => $newUpb];
+                    $product->units_per_box = $newUpb;
+                }
+            }
+
+            if (isset($colMap['is_active'])) {
+                $rawActive = strtolower(trim($row[$colMap['is_active']]));
+                $newActive = in_array($rawActive, ['live', '1', 'yes', 'true', 'active']);
+                if ($newActive !== (bool) $product->is_active) {
+                    $changes['is_active'] = ['from' => $product->is_active ? 'LIVE' : 'HIDDEN', 'to' => $newActive ? 'LIVE' : 'HIDDEN'];
+                    $product->is_active = $newActive;
+                }
+            }
+
+            if (isset($colMap['in_stock'])) {
+                $rawStock = strtolower(trim($row[$colMap['in_stock']]));
+                $newStock = in_array($rawStock, ['in_stock', '1', 'yes', 'true']);
+                if ($newStock !== (bool) ($product->in_stock ?? true)) {
+                    $changes['in_stock'] = ['from' => ($product->in_stock ?? true) ? 'IN_STOCK' : 'OUT_OF_STOCK', 'to' => $newStock ? 'IN_STOCK' : 'OUT_OF_STOCK'];
+                    $product->in_stock = $newStock;
+                }
+            }
+
+            if (!empty($changes)) {
+                $product->save();
+                $updated[] = [
+                    'id'   => $id,
+                    'name' => $product->product_name,
+                    'size' => $product->size,
+                    'changes' => $changes,
+                ];
+            } else {
+                $skipped[] = $product->product_name . ' (' . $product->size . ')';
+            }
+        }
+
+        fclose($handle);
+        $this->clearCatalogCache();
+
+        return back()
+            ->with('import_updated', $updated)
+            ->with('import_skipped', count($skipped))
+            ->with('import_errors', $errors)
+            ->with('success', count($updated) . ' product variants updated from CSV import. ' . count($skipped) . ' already matched. ' . count($errors) . ' errors.');
+    }
+
     public function exportCatalog()
     {
         $products = ProductCatalog::orderBy('category')->orderBy('product_name')->orderBy('price')->get();

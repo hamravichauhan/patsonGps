@@ -68,6 +68,15 @@
                     
                     <span>Export CSV</span>
                 </a>
+
+                {{-- Import Prices Button --}}
+                <button type="button" onclick="document.getElementById('import-modal').classList.remove('hidden')"
+                    class="bg-white hover:bg-amber-50 text-amber-800 border border-amber-300 text-xs font-black px-4 py-2.5 rounded-xl shadow-2xs transition inline-flex items-center gap-2 cursor-pointer"
+                    title="Bulk update prices by uploading a CSV">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+                    <span>Import Prices</span>
+                </button>
+
                 <a href="{{ route('admin.products.create') }}"
                     class="bg-green-800 hover:bg-green-700 text-white text-xs font-black px-4 py-2.5 rounded-xl shadow-xs transition inline-flex items-center gap-2 cursor-pointer">
                     <span class="text-base leading-none">+</span>
@@ -76,9 +85,102 @@
             </div>
         </div>
 
+        <!-- Import Prices Modal -->
+        <div id="import-modal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+            <div class="bg-white rounded-3xl max-w-lg w-full p-7 shadow-2xl border border-gray-200 space-y-5">
+                <div class="flex justify-between items-start">
+                    <div>
+                        <h3 class="font-black text-gray-900 text-sm">Bulk Import Prices from CSV</h3>
+                        <p class="text-[11px] text-gray-500 mt-1 leading-relaxed">
+                            1. <strong>Export CSV</strong> first → edit MRP, Wholesale price &amp; Units/Box in Excel or Sheets → save as CSV → upload here.<br>
+                            Only rows where values <em>changed</em> will be updated. Matched by SKU&nbsp;ID.
+                        </p>
+                    </div>
+                    <button onclick="document.getElementById('import-modal').classList.add('hidden')" class="text-gray-400 hover:text-gray-700 font-black ml-4 text-xl cursor-pointer">&times;</button>
+                </div>
+
+                <div class="bg-amber-50 border border-amber-200 rounded-2xl p-3.5 text-xs text-amber-900 space-y-1">
+                    <p class="font-black uppercase tracking-wide text-[10px] mb-1.5">What you can update per row:</p>
+                    <div class="grid grid-cols-2 gap-1">
+                        <span>✓ MRP (Retail Price)</span>
+                        <span>✓ Wholesale Unit Price</span>
+                        <span>✓ Units Per Box</span>
+                        <span>✓ Live / Hidden status</span>
+                        <span>✓ In Stock / Out of Stock</span>
+                    </div>
+                </div>
+
+                <form method="POST" action="{{ route('admin.products.importPrices') }}" enctype="multipart/form-data" class="space-y-4">
+                    @csrf
+                    <div>
+                        <label class="block text-xs font-bold text-gray-700 mb-2">Upload CSV File</label>
+                        <input type="file" name="csv_file" accept=".csv,.txt" required
+                            class="block w-full text-xs text-gray-700 border border-gray-300 rounded-xl px-3 py-2.5 bg-gray-50 file:mr-3 file:py-1 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-green-800 file:text-white hover:file:bg-green-700 cursor-pointer">
+                        <p class="text-[10px] text-gray-400 mt-1">Only the Patsons catalog CSV format is accepted (exported from this admin panel).</p>
+                    </div>
+                    <div class="flex gap-2">
+                        <button type="button" onclick="document.getElementById('import-modal').classList.add('hidden')"
+                            class="flex-1 bg-gray-100 hover:bg-gray-200 text-gray-700 py-2.5 rounded-xl font-bold text-xs transition cursor-pointer">Cancel</button>
+                        <button type="submit"
+                            class="flex-1 bg-amber-700 hover:bg-amber-800 text-white py-2.5 rounded-xl font-black text-xs shadow transition cursor-pointer">
+                            Upload & Apply Changes
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        {{-- Import Results Banner --}}
+        @if(session('import_updated'))
+            <div class="bg-green-50 border border-green-200 rounded-2xl p-4 space-y-3">
+                <div class="flex items-center justify-between">
+                    <span class="font-black text-green-900 text-xs uppercase tracking-wide">
+                        Import Results — {{ count(session('import_updated')) }} variants updated · {{ session('import_skipped', 0) }} already matched · {{ count(session('import_errors', [])) }} errors
+                    </span>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-xs font-mono border-collapse">
+                        <thead>
+                            <tr class="text-[10px] font-black text-gray-500 uppercase border-b border-green-200">
+                                <th class="text-left py-1 pr-4">SKU</th>
+                                <th class="text-left py-1 pr-4">Product</th>
+                                <th class="text-left py-1 pr-4">Size</th>
+                                <th class="text-left py-1 pr-4">What Changed</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach(session('import_updated') as $row)
+                                <tr class="border-b border-green-100">
+                                    <td class="py-1.5 pr-4 text-green-900 font-black">#{{ $row['id'] }}</td>
+                                    <td class="py-1.5 pr-4 text-gray-800">{{ $row['name'] }}</td>
+                                    <td class="py-1.5 pr-4 text-gray-600">{{ $row['size'] }}</td>
+                                    <td class="py-1.5 pr-4 text-gray-700">
+                                        @foreach($row['changes'] as $field => $change)
+                                            <span class="inline-flex items-center gap-1 mr-2">
+                                                <span class="font-bold">{{ strtoupper($field) }}:</span>
+                                                <span class="line-through text-red-500">{{ $change['from'] }}</span>
+                                                <span>→</span>
+                                                <span class="text-green-700 font-black">{{ $change['to'] }}</span>
+                                            </span>
+                                        @endforeach
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+                @if(count(session('import_errors', [])) > 0)
+                    <div class="mt-2 text-[11px] text-red-700 space-y-0.5">
+                        @foreach(session('import_errors') as $err)
+                            <div>⚠ {{ $err }}</div>
+                        @endforeach
+                    </div>
+                @endif
+            </div>
+        @endif
+
         <!-- Search, Filter & Per-Page Controls -->
-        <div class="bg-white p-3.5 rounded-2xl border border-gray-200 shadow-xs space-y-3">
-            <div class="flex flex-col md:flex-row gap-3 items-center justify-between">
+        <div class="bg-white p-3.5 rounded-2xl border border-gray-200 shadow-xs space-y-3">            <div class="flex flex-col md:flex-row gap-3 items-center justify-between">
                 <!-- Instant Client-Side Live Search -->
                 <div class="relative flex-1 w-full">
                     <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-gray-400 text-sm"><svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg></span>
