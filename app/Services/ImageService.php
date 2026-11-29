@@ -76,6 +76,22 @@ class ImageService
                 Log::warning('Failed mirroring WebP image to storage disk: ' . $e->getMessage());
             }
 
+            // Mirror to public_html paths on cPanel environments
+            $cpanelPaths = [
+                base_path('../../public_html/images/' . trim($subfolder, '/')),
+                base_path('../public_html/images/' . trim($subfolder, '/')),
+                isset($_SERVER['DOCUMENT_ROOT']) ? rtrim($_SERVER['DOCUMENT_ROOT'], '/') . '/images/' . trim($subfolder, '/') : null,
+            ];
+            foreach ($cpanelPaths as $cpDir) {
+                if ($cpDir && File::isDirectory($cpDir)) {
+                    try {
+                        File::copy($targetPublicFile, $cpDir . '/' . $filename);
+                    } catch (\Throwable $e) {
+                        // ignore mirror warning
+                    }
+                }
+            }
+
             return $filename;
         }
 

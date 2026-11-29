@@ -247,4 +247,32 @@ class AdminProductListingTest extends TestCase
         $this->assertDatabaseHas('product_catalog', ['slug' => 'bulk-product-1', 'in_stock' => 1]);
         $this->assertDatabaseHas('product_catalog', ['slug' => 'bulk-product-2', 'in_stock' => 1]);
     }
+
+    public function test_admin_can_add_new_product_with_mrp_and_pricing(): void
+    {
+        $response = $this->actingAs($this->admin)
+            ->post(route('admin.products.store'), [
+                'product_name' => 'Goan Jamun Crush',
+                'category' => 'Crush',
+                'size' => '700ml Bottle',
+                'mrp' => 300.00,
+                'price' => 120.00,
+                'units_per_box' => 12,
+                'is_active' => '1',
+                'in_stock' => '1',
+            ]);
+
+        $response->assertRedirect(route('admin.products'));
+        $response->assertSessionHas('success');
+
+        $this->assertDatabaseHas('product_catalog', [
+            'product_name' => 'Goan Jamun Crush',
+            'size' => '700ml Bottle',
+            'mrp' => 300.00,
+            'price' => 120.00,
+            'units_per_box' => 12,
+            'is_active' => 1,
+            'in_stock' => 1,
+        ]);
+    }
 }

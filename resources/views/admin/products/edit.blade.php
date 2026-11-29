@@ -307,13 +307,26 @@
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
                 <div>
                     <label class="block text-xs font-bold text-gray-700 uppercase mb-1.5">Upload New Cover Photo</label>
-                    <input type="file" name="primary_image" accept="image/*" class="w-full bg-gray-50 border border-gray-200 rounded-xl p-2.5 text-xs text-gray-600 file:mr-3 file:py-1 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-green-100 file:text-green-800 hover:file:bg-green-200">
+                    <input type="file" name="primary_image" accept="image/*" class="w-full bg-gray-50 border border-gray-200 rounded-xl p-2.5 text-xs text-gray-600 file:mr-3 file:py-1 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-green-100 file:text-green-800 hover:file:bg-green-200 cursor-pointer">
                 </div>
 
                 <div>
                     <label class="block text-xs font-bold text-gray-700 uppercase mb-1.5">Upload Additional Gallery Photos</label>
-                    <input type="file" name="images[]" multiple accept="image/*" class="w-full bg-gray-50 border border-gray-200 rounded-xl p-2.5 text-xs text-gray-600 file:mr-3 file:py-1 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-amber-100 file:text-amber-800 hover:file:bg-amber-200">
+                    <input type="file" name="images[]" multiple accept="image/*" class="w-full bg-gray-50 border border-gray-200 rounded-xl p-2.5 text-xs text-gray-600 file:mr-3 file:py-1 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-amber-100 file:text-amber-800 hover:file:bg-amber-200 cursor-pointer">
                 </div>
+            </div>
+
+            {{-- Background Removal Toggle for newly uploaded images --}}
+            <div class="bg-gray-50 border border-gray-200 rounded-xl p-3">
+                <label class="flex items-start gap-2.5 cursor-pointer select-none">
+                    <input type="checkbox" name="remove_bg" value="1" class="w-4 h-4 mt-0.5 text-green-800 rounded border-gray-300 focus:ring-green-700 cursor-pointer">
+                    <div>
+                        <span class="text-xs font-bold text-gray-900 block">Remove background & make transparent on newly uploaded images</span>
+                        <span class="text-[10px] text-gray-500 font-normal block mt-0.5">
+                            Leave <strong>unchecked</strong> to preserve original photo background. All uploads are automatically converted to optimized WebP.
+                        </span>
+                    </div>
+                </label>
             </div>
         </div>
 

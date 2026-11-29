@@ -198,31 +198,37 @@ class AdminController extends Controller
         $validated = $request->validate([
             'product_name' => 'required|string|max:255',
             'category' => 'required|string|max:100',
-            'size' => 'required|string|max:50',
-            'price' => 'required|numeric|min:0',
+            'size' => 'required|string|max:100',
+            'mrp' => 'nullable|numeric|min:0',
+            'price' => 'nullable|numeric|min:0',
             'units_per_box' => 'required|integer|min:1',
+            'min_order_qty' => 'nullable|integer|min:1',
             'description' => 'nullable|string',
             'is_featured' => 'nullable|boolean',
             'is_active' => 'nullable|boolean',
+            'in_stock' => 'nullable|boolean',
             'auto_approve_override' => 'nullable|boolean',
             'auto_approve_min_qty' => 'nullable|integer|min:1',
-            'primary_image' => 'nullable|file|mimes:jpeg,png,jpg,webp,avif,gif,heic|max:20480',
+            'remove_bg' => 'nullable|boolean',
+            'primary_image' => 'nullable|file|mimes:jpeg,png,jpg,webp,avif,gif,bmp,heic|max:20480',
             'images' => 'nullable|array',
-            'images.*' => 'nullable|file|mimes:jpeg,png,jpg,webp,avif,gif,heic|max:20480',
+            'images.*' => 'nullable|file|mimes:jpeg,png,jpg,webp,avif,gif,bmp,heic|max:20480',
         ]);
 
         $slug = Str::slug($validated['product_name']);
+        $removeBg = $request->boolean('remove_bg', false);
+
         $primaryImage = 'default-product.webp';
         $galleryImages = [];
 
         $primaryFile = $request->file('primary_image') ?: $request->file('image_file');
         if ($primaryFile) {
-            $primaryImage = ImageService::uploadAsWebp($primaryFile, 'products', 82, $slug . '-primary', true);
+            $primaryImage = ImageService::uploadAsWebp($primaryFile, 'products', 82, $slug . '-primary', $removeBg);
         }
 
         if ($request->hasFile('images')) {
             foreach ($request->file('images') as $file) {
-                $galleryImages[] = ImageService::uploadAsWebp($file, 'products', 82, $slug . '-gallery', true);
+                $galleryImages[] = ImageService::uploadAsWebp($file, 'products', 82, $slug . '-gallery', $removeBg);
             }
         }
 
@@ -230,25 +236,44 @@ class AdminController extends Controller
             $primaryImage = $galleryImages[0];
         }
 
-        ProductCatalog::create([
+        // If no image uploaded and another variant with same slug exists, inherit its image
+        if ($primaryImage === 'default-product.webp') {
+            $existing = ProductCatalog::where('slug', $slug)
+                ->whereNotNull('image')
+                ->where('image', '!=', 'default-product.webp')
+                ->first();
+            if ($existing) {
+                $primaryImage = $existing->image;
+            }
+        }
+
+        $mrp = $request->filled('mrp') ? (float) $request->mrp : (float) ($request->price ?? 0);
+        $price = $request->filled('price') ? (float) $request->price : $mrp;
+        $unitsPerBox = (int) $validated['units_per_box'];
+        $minQty = (int) ($request->min_order_qty ?: $unitsPerBox);
+
+        $product = ProductCatalog::create([
             'product_name' => $validated['product_name'],
             'slug' => $slug,
             'category' => $validated['category'],
             'size' => $validated['size'],
-            'price' => $validated['price'],
-            'units_per_box' => (int) $validated['units_per_box'],
+            'price' => $price,
+            'mrp' => $mrp > 0 ? $mrp : null,
+            'units_per_box' => $unitsPerBox,
+            'min_order_qty' => $minQty,
             'description' => $validated['description'] ?? null,
             'image' => $primaryImage,
             'images' => array_values(array_unique($galleryImages)),
             'is_featured' => $request->has('is_featured'),
             'is_active' => $request->has('is_active'),
+            'in_stock' => $request->has('in_stock') ? (bool) $request->in_stock : true,
             'auto_approve_override' => $request->has('auto_approve_override'),
             'auto_approve_min_qty' => $request->filled('auto_approve_min_qty') ? (int) $request->auto_approve_min_qty : null,
         ]);
 
         $this->clearCatalogCache();
 
-        return redirect()->route('admin.products')->with('success', 'Product variant added to catalog!');
+        return redirect()->route('admin.products')->with('success', "Product '{$product->product_name}' ({$product->size}) added to catalog!");
     }
 
     public function editProduct($id)
@@ -332,19 +357,20 @@ class AdminController extends Controller
         ]);
 
         $newSlug = Str::slug($request->product_name);
+        $removeBg = $request->boolean('remove_bg', false);
 
         // Gallery and cover image processing
         $selectedGallery = $request->input('visible_images', []);
 
         if ($request->hasFile('images')) {
             foreach ($request->file('images') as $file) {
-                $selectedGallery[] = ImageService::uploadAsWebp($file, 'products', 82, $newSlug . '-gallery', true);
+                $selectedGallery[] = ImageService::uploadAsWebp($file, 'products', 82, $newSlug . '-gallery', $removeBg);
             }
         }
 
         $primaryImage = null;
         if ($request->hasFile('primary_image')) {
-            $primaryImage = ImageService::uploadAsWebp($request->file('primary_image'), 'products', 82, $newSlug . '-primary', true);
+            $primaryImage = ImageService::uploadAsWebp($request->file('primary_image'), 'products', 82, $newSlug . '-primary', $removeBg);
         } elseif ($request->filled('primary_choice')) {
             $primaryImage = basename($request->primary_choice);
         }
@@ -857,14 +883,18 @@ class AdminController extends Controller
     {
         $product = ProductCatalog::findOrFail($id);
         $request->validate([
-            'image' => 'required|file|mimes:jpeg,png,jpg,webp,avif,gif,bmp,heic|max:20480'
+            'image' => 'required|file|mimes:jpeg,png,jpg,webp,avif,gif,bmp,heic|max:20480',
+            'remove_bg' => 'nullable|boolean',
         ]);
 
-        $webpName = ImageService::uploadAsWebp($request->file('image'), 'products', 82, $product->slug . '-quick', true);
+        $removeBg = $request->boolean('remove_bg', false);
+        $webpName = ImageService::uploadAsWebp($request->file('image'), 'products', 82, $product->slug . '-quick', $removeBg);
         $product->image = $webpName;
         $product->save();
 
         ProductCatalog::where('slug', $product->slug)->update(['image' => $webpName]);
+
+        $this->clearCatalogCache();
 
         return back()->with('success', 'Product image updated to ' . $webpName);
     }
