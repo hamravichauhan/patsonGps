@@ -320,28 +320,30 @@
                     </p>
 
                     <!-- Single Clean MRP Price Card -->
-                    <div class="mt-6 p-4.5 rounded-2xl bg-stone-50 border border-stone-200/70 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                        <div>
-                            <span class="text-[10px] font-bold text-gray-400 uppercase tracking-wider block">
+                    <div class="mt-6 rounded-2xl bg-white border border-gray-200 px-5 py-4">
+                        {{-- Row 1: label (left) + badge (right) --}}
+                        <div class="flex items-center justify-between">
+                            <span class="text-[10px] font-bold text-gray-400 uppercase tracking-widest">
                                 Maximum Retail Price (MRP)
                             </span>
-                            <div class="flex items-baseline gap-2 mt-0.5">
-                                <span class="text-3xl font-black text-stone-900">
+                            <span class="text-xs font-black text-emerald-900 bg-white border border-emerald-300 px-3 py-1 rounded-xl inline-flex items-center gap-1.5 shadow-sm">
+                                <svg class="w-3.5 h-3.5 text-emerald-700" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/>
+                                </svg>
+                                Box of <span x-text="selectedUnitsPerBox" class="mx-0.5"></span> Units
+                            </span>
+                        </div>
+                        {{-- Row 2: big price (left) + sealed carton (right) --}}
+                        <div class="flex items-baseline justify-between mt-1">
+                            <div class="flex items-baseline gap-2">
+                                <span class="text-3xl font-black text-stone-900 tracking-tight">
                                     ₹<span x-text="boxPrice.toFixed(2)"></span>
                                 </span>
                                 <span class="text-xs text-stone-500 font-semibold">
-                                    (₹<span x-text="Number(selectedMrp).toFixed(2)"></span> / piece MRP)
+                                    (₹<span x-text="Number(selectedMrp).toFixed(2)"></span>&nbsp;/ piece MRP)
                                 </span>
                             </div>
-                        </div>
-                        <div class="text-left sm:text-right">
-                            <span class="text-xs font-black text-emerald-900 bg-white border border-emerald-300 px-3 py-1.5 rounded-xl inline-flex items-center gap-1.5 shadow-2xs">
-                                <svg class="w-4 h-4 text-emerald-800" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/>
-                                </svg>
-                                <span>Box of <span x-text="selectedUnitsPerBox"></span> Units</span>
-                            </span>
-                            <span class="block text-[10px] text-gray-400 font-bold uppercase mt-1">
+                            <span class="text-[10px] text-gray-400 font-bold uppercase tracking-widest self-end pb-0.5">
                                 Sealed Carton Pack
                             </span>
                         </div>
