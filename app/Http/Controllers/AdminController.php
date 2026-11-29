@@ -658,9 +658,11 @@ class AdminController extends Controller
                 'Product Name',
                 'Category',
                 'Pack Size',
-                'Unit Price (INR)',
+                'MRP (Retail Price INR)',
+                'Wholesale Unit Price (INR)',
                 'Units Per Box',
-                'Box Price (INR)',
+                'Box MRP (INR)',
+                'Box Wholesale Price (INR)',
                 'Live In Store',
                 'Stock Status',
                 'Featured Best Seller',
@@ -677,13 +679,19 @@ class AdminController extends Controller
             };
 
             foreach ($products as $p) {
+                $mrpValue = (float) ($p->mrp ?: $p->price);
+                $unitsBox = (int) ($p->units_per_box ?: 12);
+                $boxMrp = $mrpValue * $unitsBox;
+
                 fputcsv($file, array_map($sanitize, [
                     $p->id,
                     $p->product_name,
                     $p->category,
                     $p->size,
+                    number_format($mrpValue, 2, '.', ''),
                     number_format($p->price, 2, '.', ''),
-                    $p->units_per_box ?: 12,
+                    $unitsBox,
+                    number_format($boxMrp, 2, '.', ''),
                     number_format($p->box_price, 2, '.', ''),
                     $p->is_active ? 'LIVE' : 'HIDDEN',
                     ($p->in_stock ?? true) ? 'IN_STOCK' : 'OUT_OF_STOCK',
